@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cryptography Lab</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef2f3;
+            padding: 30px;
+        }
+        .box {
+            background: #ffffff;
+            width: 520px;
+            margin: auto;
+            padding: 25px;
+            border-radius: 6px;
+            box-shadow: 0 0 8px rgba(0,0,0,0.1);
+        }
+        h2 { text-align: center; }
+        .section { margin-bottom: 15px; }
+        label { font-weight: bold; display: block; }
+        .radio-group { display: flex; gap: 15px; }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 7px;
+            margin-top: 5px;
+        }
+        textarea { height: 70px; resize: none; }
+        button {
+            width: 100%;
+            padding: 10px;
+            background: #333;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        .output {
+            background: #f4f4f4;
+            padding: 12px;
+            margin-top: 15px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+
+<body>
+<div class="box">
+    <h2>Cryptography Lab</h2>
+
+    <div class="section">
+        <label>Select Cipher</label>
+        <div class="radio-group">
+            <label><input type="radio" name="cipher" value="caesar" checked> Caesar Cipher</label>
+            <label><input type="radio" name="cipher" value="playfair"> Playfair Cipher</label>
+            <label><input type="radio" name="cipher" value="hill"> Hill Cipher</label>
+        </div>
+    </div>
+
+    <div class="section">
+        <label>Key</label>
+        <input type="text" id="key">
+    </div>
+
+    <div class="section">
+        <label>Text</label>
+        <textarea id="text"></textarea>
+    </div>
+
+    <div class="section">
+        <label>Operation</label>
+        <div class="radio-group">
+            <label><input type="radio" name="op" value="encrypt" checked> Encrypt</label>
+            <label><input type="radio" name="op" value="decrypt"> Decrypt</label>
+        </div>
+    </div>
+
+    <button onclick="process()">Submit</button>
+
+    <div class="output" id="output"></div>
+</div>
+
+<script>
+function process() {
+    let cipher = document.querySelector('input[name="cipher"]:checked').value;
+    let op = document.querySelector('input[name="op"]:checked').value;
+    let key = document.getElementById("key").value.toUpperCase();
+    let text = document.getElementById("text").value
+        .toUpperCase()
+        .replace(/[^A-Z]/g,"")
+        .replace(/J/g,"I");
+
+    let result = "";
+    let steps = "";
+
+    /* ================= CAESAR CIPHER ================= */
+    if (cipher === "caesar") {
+        let shift = parseInt(key);
+        if (isNaN(shift)) {
+            output("Key must be a number for Caesar Cipher");
+            return;
+        }
+        for (let ch of text) {
+            let val = ch.charCodeAt(0) - 65;
+            let newVal = (op === "encrypt")
+                ? (val + shift) % 26
+                : (val - shift + 26) % 26;
+
+            let newChar = String.fromCharCode(newVal + 65);
+            steps += ch + " → " + newChar + "\n";
+            result += newChar;
+        }
+    }
+
+    /* ================= PLAYFAIR CIPHER ================= */
+    else if (cipher === "playfair") {
+        let matrix = createPlayfairMatrix(key);
+        steps += "Playfair Matrix:\n";
+        for (let i = 0; i < 5; i++)
+            steps += matrix[i].join(" ") + "\n";
+
+        let pairs = createPairs(text);
+        steps += "\nPairs: " + pairs.join(" ") + "\n\n";
+
+        for (let p of pairs) {
+            let a = findPos(matrix, p[0]);
+            let b = findPos(matrix, p[1]);
+            let r1=a[0], c1=a[1], r2=b[0], c2=b[1];
+            let x,y;
+
+            if (r1 === r2) {
+                let s = (op==="encrypt") ? 1 : 4;
+                x = matrix[r1][(c1+s)%5];
+                y = matrix[r2][(c2+s)%5];
+            } else if (c1 === c2) {
+                let s = (op==="encrypt") ? 1 : 4;
+                x = matrix[(r1+s)%5][c1];
+                y = matrix[(r2+s)%5][c2];
+            } else {
+                x = matrix[r1][c2];
+                y = matrix[r2][c1];
+            }
+
+            steps += p + " → " + x + y + "\n";
+            result += x + y;
+        }
+    }
+
+    /* ================= HILL CIPHER (ENCRYPT WITH STEPS) ================= */
+    else if (cipher === "hill") {
+        if (op === "decrypt") {
+            output("Hill Cipher decryption not required for lab");
+            return;
+        }
+        if (key.length !== 9) {
+            output("Hill Cipher requires 9-letter key");
+            return;
+        }
+
+        while (text.length % 3 !== 0) text += "X";
+
+        let K = getKeyMatrix(key);
+        steps += "Key Matrix:\n";
+        for (let i=0;i<3;i++) steps += K[i].join(" ") + "\n";
+
+        for (let i=0;i<text.length;i+=3) {
+            let block = text.substr(i,3);
+            let vec = [
+                block.charCodeAt(0)-65,
+                block.charCodeAt(1)-65,
+                block.charCodeAt(2)-65
+            ];
+            steps += "\nBlock: " + block + "\n";
+
+            let out = [];
+            for (let r=0;r<3;r++) {
+                let sum=0;
+                for (let c=0;c<3;c++)
+                    sum += K[r][c]*vec[c];
+                out[r] = sum % 26;
+            }
+
+            let cipherBlock = out.map(v=>String.fromCharCode(v+65)).join("");
+            steps += block + " → " + cipherBlock + "\n";
+            result += cipherBlock;
+        }
+    }
+
+    output("Result:\n" + result + "\n\nSteps:\n" + steps);
+}
+
+/* ===== PLAYFAIR HELPERS ===== */
+function createPlayfairMatrix(key){
+    let used={}, arr=[];
+    key = key.replace(/J/g,"I");
+    let s = key + "ABCDEFGHIKLMNOPQRSTUVWXYZ";
+    for (let c of s)
+        if (!used[c]) { used[c]=1; arr.push(c); }
+    let m=[];
+    for (let i=0;i<5;i++) m.push(arr.slice(i*5,i*5+5));
+    return m;
+}
+
+function createPairs(text){
+    let p=[], i=0;
+    while (i<text.length){
+        let a=text[i], b=text[i+1]||"X";
+        if (a===b){ b="X"; i++; }
+        else i+=2;
+        p.push(a+b);
+    }
+    return p;
+}
+
+function findPos(m,ch){
+    for (let i=0;i<5;i++)
+        for (let j=0;j<5;j++)
+            if (m[i][j]===ch) return [i,j];
+}
+
+/* ===== HILL HELPERS ===== */
+function getKeyMatrix(key){
+    let k=0, m=[[],[],[]];
+    for (let i=0;i<3;i++)
+        for (let j=0;j<3;j++)
+            m[i][j]=key[k++].charCodeAt(0)-65;
+    return m;
+}
+
+function output(msg){
+    document.getElementById("output").innerText = msg;
+}
+</script>
+</body>
+</html>
