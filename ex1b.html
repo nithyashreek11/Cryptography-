@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Primitive Root Calculator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #e5e7eb;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .container {
+            background: #020617;
+            padding: 25px;
+            border-radius: 10px;
+            width: 420px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.7);
+        }
+
+        h2 {
+            text-align: center;
+            color: #38bdf8;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 12px 0;
+            border-radius: 6px;
+            border: none;
+            font-size: 16px;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            background: #38bdf8;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #0ea5e9;
+        }
+
+        #output {
+            margin-top: 15px;
+            background: #020617;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Primitive Root Calculator</h2>
+
+    <input type="number" id="p" placeholder="Enter a prime number (p)">
+    <button onclick="findPrimitiveRoots()">Calculate</button>
+
+    <div id="output"></div>
+</div>
+
+<script>
+    function gcd(a, b) {
+        return b === 0 ? a : gcd(b, a % b);
+    }
+
+    function isPrime(n) {
+        if (n <= 1) return false;
+        for (let i = 2; i * i <= n; i++) {
+            if (n % i === 0) return false;
+        }
+        return true;
+    }
+
+    function powerMod(base, exp, mod) {
+        let result = 1;
+        base %= mod;
+        while (exp > 0) {
+            if (exp % 2 === 1)
+                result = (result * base) % mod;
+            exp = Math.floor(exp / 2);
+            base = (base * base) % mod;
+        }
+        return result;
+    }
+
+    function findPrimitiveRoots() {
+        const p = parseInt(document.getElementById("p").value);
+        const output = document.getElementById("output");
+        output.innerHTML = "";
+
+        if (!isPrime(p)) {
+            output.innerHTML = "❌ Please enter a prime number.";
+            return;
+        }
+
+        let phi = p - 1;
+        let primitiveRoots = [];
+
+        for (let g = 2; g < p; g++) {
+            let powers = new Set();
+            for (let k = 1; k <= phi; k++) {
+                powers.add(powerMod(g, k, p));
+            }
+            if (powers.size === phi)
+                primitiveRoots.push(g);
+        }
+
+        if (primitiveRoots.length === 0) {
+            output.innerHTML = "No primitive roots found.";
+        } else {
+            output.innerHTML = `
+                <b>Primitive Roots modulo ${p}:</b><br><br>
+                ${primitiveRoots.join(", ")}
+            `;
+        }
+    }
+</script>
+
+</body>
+</html>
