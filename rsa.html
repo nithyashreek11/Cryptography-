@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>RSA Encryption</title>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: white;
+  display: flex;
+  justify-content: center;
+  padding: 30px 16px;
+  min-height: 100vh;
+}
+
+.card {
+  background: Black;
+  padding: 28px;
+  border-radius: 10px;
+  width: 100%;
+  max-width: 600px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+  height: fit-content;
+}
+
+h2 {
+  color: #2c3e50;
+  margin-bottom: 20px;
+  font-size: 1.4rem;
+  border-bottom: 2px solid #e8ecf0;
+  padding-bottom: 10px;
+}
+
+h3 {
+  color: #2c3e50;
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
+.form-group {
+  margin-bottom: 14px;
+  flex: 1;
+}
+
+.row {
+  display: flex;
+  gap: 16px;
+}
+
+label {
+  display: block;
+  font-size: 0.82rem;
+  color: #555;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-size: 0.95rem;
+  font-family: monospace;
+  transition: border 0.2s;
+}
+
+input:focus {
+  outline: none;
+  border-color: #2c3e50;
+}
+
+small {
+  display: block;
+  font-size: 0.73rem;
+  color: #999;
+  margin-top: 3px;
+}
+
+button {
+  margin-top: 6px;
+  padding: 11px 24px;
+  background: #2c3e50;
+  color: black;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 600;
+  width: 100%;
+  transition: background 0.2s;
+}
+
+button:hover { background: #3d5166; }
+
+.error {
+  color: #e74c3c;
+  font-size: 0.82rem;
+  min-height: 18px;
+  margin-top: 6px;
+}
+
+.output {
+  margin-top: 22px;
+  border-top: 2px solid #e8ecf0;
+  padding-top: 18px;
+}
+
+.result {
+  background: #eaf4fb;
+  border-left: 4px solid #2980b9;
+  padding: 10px 14px;
+  border-radius: 4px;
+  font-size: 0.95rem;
+  font-family: monospace;
+  color: #1a252f;
+  margin-bottom: 16px;
+  line-height: 1.8;
+}
+
+.steps {
+  background: #fafafa;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  padding: 14px;
+  font-family: monospace;
+  font-size: 0.83rem;
+  line-height: 1.9;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.step { color: #333; }
+.step b { color: #2c3e50; }
+.divider {
+  color: #2980b9;
+  font-weight: bold;
+  margin-top: 6px;
+}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2>RSA Encryption / Decryption</h2>
+
+    <div class="row">
+      <div class="form-group">
+        <label>Prime p</label>
+        <input id="p" type="number" value="61" min="2">
+        <small>Must be prime</small>
+      </div>
+      <div class="form-group">
+        <label>Prime q</label>
+        <input id="q" type="number" value="53" min="2">
+        <small>Must be prime, p ≠ q</small>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Message (M) — numeric, must be &lt; n</label>
+      <input id="msg" type="number" value="65" min="1">
+    </div>
+
+    <div id="err" class="error"></div>
+    <button onclick="runRSA()">Encrypt &amp; Decrypt</button>
+
+    <div id="output" class="output" style="display:none">
+      <div class="result" id="result-text"></div>
+      <h3>Step-by-Step</h3>
+      <div class="steps" id="steps"></div>
+    </div>
+  </div>
+<script>
+ function isPrime(n) {
+  if (n < 2) return false;
+  if (n === 2) return true;
+  if (n % 2 === 0) return false;
+  for (let i = 3; i <= Math.sqrt(n); i += 2)
+    if (n % i === 0) return false;
+  return true;
+}
+
+function gcd(a, b) {
+  while (b) { [a, b] = [b, a % b]; }
+  return a;
+}
+
+// Extended Euclidean — returns modular inverse of a mod m
+function modInverse(a, m) {
+  let [old_r, r] = [a, m];
+  let [old_s, s] = [1, 0];
+  while (r !== 0) {
+    const q = Math.floor(old_r / r);
+    [old_r, r] = [r, old_r - q * r];
+    [old_s, s] = [s, old_s - q * s];
+  }
+  return ((old_s % m) + m) % m;
+}
+
+// Fast modular exponentiation using BigInt (handles large numbers)
+function modPow(base, exp, mod) {
+  let result = 1n;
+  base = BigInt(base) % BigInt(mod);
+  exp  = BigInt(exp);
+  mod  = BigInt(mod);
+  while (exp > 0n) {
+    if (exp % 2n === 1n) result = (result * base) % mod;
+    exp  = exp / 2n;
+    base = (base * base) % mod;
+  }
+  return Number(result);
+}
+
+// Pick public exponent e: 1 < e < phi, gcd(e, phi) = 1
+function chooseE(phi) {
+  for (let e = 3; e < phi; e += 2)
+    if (gcd(e, phi) === 1) return e;
+  return -1;
+}
+
+// ── Main ───────────────────────────────────────────────────────────
+
+function runRSA() {
+  const p   = parseInt(document.getElementById('p').value);
+  const q   = parseInt(document.getElementById('q').value);
+  const msg = parseInt(document.getElementById('msg').value);
+  const errEl = document.getElementById('err');
+  errEl.textContent = '';
+
+  // Validation
+  if (!isPrime(p)) { errEl.textContent = 'p must be a prime number.'; return; }
+  if (!isPrime(q)) { errEl.textContent = 'q must be a prime number.'; return; }
+  if (p === q)     { errEl.textContent = 'p and q must be different primes.'; return; }
+
+  const n   = p * q;
+  const phi = (p - 1) * (q - 1);
+
+  if (msg >= n || msg < 1) {
+    errEl.textContent = `Message M must be between 1 and n-1 (n = ${n}).`; return;
+  }
+
+  const steps = [];
+
+  // Step 1 — Choose primes
+  steps.push({ type: 'divider', text: '── Step 1: Choose Two Primes' });
+  steps.push({ text: `p = ${p}` });
+  steps.push({ text: `q = ${q}` });
+
+  // Step 2 — Compute n
+  steps.push({ type: 'divider', text: '── Step 2: Compute n = p × q' });
+  steps.push({ text: `n = ${p} × ${q} = ${n}` });
+
+  // Step 3 — Compute phi
+  steps.push({ type: 'divider', text: '── Step 3: Compute φ(n) = (p−1)(q−1)' });
+  steps.push({ text: `φ(n) = (${p}−1)(${q}−1) = ${p-1} × ${q-1} = ${phi}` });
+
+  // Step 4 — Choose e
+  steps.push({ type: 'divider', text: '── Step 4: Choose Public Exponent e' });
+  const e = chooseE(phi);
+  if (e === -1) { errEl.textContent = 'Could not find valid e. Try different primes.'; return; }
+  steps.push({ text: `e = ${e}  (1 < e < φ(n), gcd(e, φ(n)) = ${gcd(e, phi)})` });
+
+  // Step 5 — Compute d
+  steps.push({ type: 'divider', text: '── Step 5: Compute Private Exponent d' });
+  const d = modInverse(e, phi);
+  steps.push({ text: `d = e⁻¹ mod φ(n) = ${e}⁻¹ mod ${phi} = ${d}` });
+  steps.push({ text: `Verify: (e × d) mod φ(n) = (${e} × ${d}) mod ${phi} = ${(e * d) % phi}  ✅` });
+
+  // Step 6 — Keys
+  steps.push({ type: 'divider', text: '── Step 6: Key Pair' });
+  steps.push({ text: `Public  Key: (e, n) = (${e}, ${n})` });
+  steps.push({ text: `Private Key: (d, n) = (${d}, ${n})` });
+
+  // Step 7 — Encrypt
+  steps.push({ type: 'divider', text: '── Step 7: Encryption' });
+  steps.push({ text: `Plaintext M = ${msg}` });
+  const C = modPow(msg, e, n);
+  steps.push({ text: `C = M^e mod n = ${msg}^${e} mod ${n} = ${C}` });
+
+  // Step 8 — Decrypt
+  steps.push({ type: 'divider', text: '── Step 8: Decryption' });
+  const M = modPow(C, d, n);
+  steps.push({ text: `M = C^d mod n = ${C}^${d} mod ${n} = ${M}` });
+  steps.push({ text: `Original message recovered: ${M} ${M === msg ? '✅' : '❌'}` });
+
+  // Render
+  document.getElementById('result-text').innerHTML =
+    `n = ${n} &nbsp;|&nbsp; φ(n) = ${phi}<br>` +
+    `Public Key  (e, n) = (<b>${e}</b>, <b>${n}</b>)<br>` +
+    `Private Key (d, n) = (<b>${d}</b>, <b>${n}</b>)<br>` +
+    `Ciphertext C = <b>${C}</b> &nbsp;→&nbsp; Decrypted M = <b>${M}</b>`;
+
+  document.getElementById('steps').innerHTML = steps.map(s =>
+    s.type === 'divider'
+      ? `<div class="divider">${s.text}</div>`
+      : `<div class="step">${s.text}</div>`
+  ).join('');
+
+  document.getElementById('output').style.display = 'block';
+}
+</script>
+</body>
+</html>

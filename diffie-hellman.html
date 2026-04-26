@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Diffie-Hellman Key Exchange</title>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: white;
+  display: flex;
+  justify-content: center;
+  padding: 30px 16px;
+  min-height: 100vh;
+}
+
+.card {
+  background: white;
+  padding: 28px;
+  border-radius: 10px;
+  width: 100%;
+  max-width: 600px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+  height: fit-content;
+}
+
+h2 {
+  color: #2c3e50;
+  margin-bottom: 20px;
+  font-size: 1.4rem;
+  border-bottom: 2px solid #e8ecf0;
+  padding-bottom: 10px;
+}
+
+h3 {
+  color: #2c3e50;
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
+.form-group {
+  margin-bottom: 14px;
+  flex: 1;
+}
+
+.row {
+  display: flex;
+  gap: 16px;
+}
+
+label {
+  display: block;
+  font-size: 0.82rem;
+  color: #555;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-size: 0.95rem;
+  font-family: monospace;
+  transition: border 0.2s;
+}
+
+input:focus {
+  outline: none;
+  border-color: #2c3e50;
+}
+
+small {
+  display: block;
+  font-size: 0.73rem;
+  color: #999;
+  margin-top: 3px;
+}
+
+button {
+  margin-top: 6px;
+  padding: 11px 24px;
+  background: #2c3e50;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 600;
+  width: 100%;
+  transition: background 0.2s;
+}
+
+button:hover { background: #3d5166; }
+
+.error {
+  color: #e74c3c;
+  font-size: 0.82rem;
+  min-height: 18px;
+  margin-top: 6px;
+}
+
+.output {
+  margin-top: 22px;
+  border-top: 2px solid #e8ecf0;
+  padding-top: 18px;
+}
+
+.result {
+  background: #eaf4fb;
+  border-left: 4px solid #2980b9;
+  padding: 10px 14px;
+  border-radius: 4px;
+  font-size: 0.95rem;
+  font-family: monospace;
+  color: #1a252f;
+  margin-bottom: 16px;
+  line-height: 1.8;
+}
+
+.steps {
+  background: #fafafa;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  padding: 14px;
+  font-family: monospace;
+  font-size: 0.83rem;
+  line-height: 1.9;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.step { color: #333; }
+.step b { color: #2c3e50; }
+.divider {
+  color: #2980b9;
+  font-weight: bold;
+  margin-top: 6px;
+}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2>Diffie-Hellman Key Exchange</h2>
+
+    <div class="form-group">
+      <label>Prime (p)</label>
+      <input id="p" type="number" value="23" min="2">
+      <small>Must be a prime number</small>
+    </div>
+
+    <div class="form-group">
+      <label>Primitive Root / Generator (g)</label>
+      <input id="g" type="number" value="5" min="2">
+      <small>Must be a primitive root of p</small>
+    </div>
+
+    <div class="row">
+      <div class="form-group">
+        <label>Alice's Private Key (a)</label>
+        <input id="a" type="number" value="6" min="1">
+      </div>
+      <div class="form-group">
+        <label>Bob's Private Key (b)</label>
+        <input id="b" type="number" value="15" min="1">
+      </div>
+    </div>
+
+    <div id="err" class="error"></div>
+    <button onclick="runDH()">Compute Shared Key</button>
+
+    <div id="output" class="output" style="display:none">
+      <div class="result" id="result-text"></div>
+      <h3>Step-by-Step</h3>
+      <div class="steps" id="steps"></div>
+    </div>
+  </div>
+
+  <script>
+    function isPrime(n) {
+  if (n < 2) return false;
+  if (n === 2) return true;
+  if (n % 2 === 0) return false;
+  for (let i = 3; i <= Math.sqrt(n); i += 2)
+    if (n % i === 0) return false;
+  return true;
+}
+
+// Fast modular exponentiation: base^exp mod mod
+function modPow(base, exp, mod) {
+  let result = 1n;
+  base = BigInt(base) % BigInt(mod);
+  exp  = BigInt(exp);
+  mod  = BigInt(mod);
+  while (exp > 0n) {
+    if (exp % 2n === 1n) result = (result * base) % mod;
+    exp  = exp / 2n;
+    base = (base * base) % mod;
+  }
+  return Number(result);
+}
+
+// ── Main ───────────────────────────────────────────────────────────
+
+function runDH() {
+  const p = parseInt(document.getElementById('p').value);
+  const g = parseInt(document.getElementById('g').value);
+  const a = parseInt(document.getElementById('a').value);
+  const b = parseInt(document.getElementById('b').value);
+  const errEl = document.getElementById('err');
+  errEl.textContent = '';
+
+  // Validation
+  if (!isPrime(p)) {
+    errEl.textContent = 'p must be a prime number.'; return;
+  }
+  if (g < 2 || g >= p) {
+    errEl.textContent = 'g must be >= 2 and less than p.'; return;
+  }
+  if (a < 1 || a >= p) {
+    errEl.textContent = "Alice's private key must be between 1 and p-1."; return;
+  }
+  if (b < 1 || b >= p) {
+    errEl.textContent = "Bob's private key must be between 1 and p-1."; return;
+  }
+
+  const steps = [];
+
+  // Step 1 — Public parameters
+  steps.push({ type: 'divider', text: '── Public Parameters' });
+  steps.push({ text: `Prime (p) = ${p}` });
+  steps.push({ text: `Generator (g) = ${g}` });
+
+  // Step 2 — Private keys
+  steps.push({ type: 'divider', text: '── Private Keys (kept secret)' });
+  steps.push({ text: `Alice's private key (a) = ${a}` });
+  steps.push({ text: `Bob's   private key (b) = ${b}` });
+
+  // Step 3 — Public keys
+  steps.push({ type: 'divider', text: '── Public Key Computation' });
+  const A = modPow(g, a, p);
+  steps.push({ text: `Alice's public key A = g^a mod p = ${g}^${a} mod ${p} = ${A}` });
+  const B = modPow(g, b, p);
+  steps.push({ text: `Bob's   public key B = g^b mod p = ${g}^${b} mod ${p} = ${B}` });
+
+  // Step 4 — Exchange & compute shared secret
+  steps.push({ type: 'divider', text: '── Shared Secret Computation' });
+  steps.push({ text: `Alice sends A = ${A} to Bob` });
+  steps.push({ text: `Bob   sends B = ${B} to Alice` });
+
+  const sAlice = modPow(B, a, p);
+  steps.push({ text: `Alice computes: s = B^a mod p = ${B}^${a} mod ${p} = ${sAlice}` });
+
+  const sBob = modPow(A, b, p);
+  steps.push({ text: `Bob   computes: s = A^b mod p = ${A}^${b} mod ${p} = ${sBob}` });
+
+  // Step 5 — Verify
+  steps.push({ type: 'divider', text: '── Verification' });
+  const match = sAlice === sBob;
+  steps.push({ text: `Alice's shared secret = ${sAlice}` });
+  steps.push({ text: `Bob's   shared secret = ${sBob}` });
+  steps.push({ text: `Match? ${match ? '✅ Yes — shared secret established!' : '❌ No — check inputs'}` });
+
+  // Render
+  document.getElementById('result-text').innerHTML =
+    `Shared Secret Key = <b>${sAlice}</b><br>` +
+    `Alice's Public Key (A) = ${A}<br>` +
+    `Bob's Public Key   (B) = ${B}`;
+
+  document.getElementById('steps').innerHTML = steps.map(s =>
+    s.type === 'divider'
+      ? `<div class="divider">${s.text}</div>`
+      : `<div class="step">${s.text}</div>`
+  ).join('');
+
+  document.getElementById('output').style.display = 'block';
+}
+  </script>
+</body>
+</html>

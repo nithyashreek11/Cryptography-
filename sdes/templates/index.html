@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>S-DES Encryption</title>
+    <style>
+        body {
+            font-family: Arial;
+            background-color: #f2f2f2;
+            padding: 20px;
+        }
+
+        h2 {
+            color: #333;
+        }
+
+        input {
+            width: 320px;
+            padding: 6px;
+            margin: 5px 0;
+        }
+
+        button {
+            padding: 8px 15px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .result {
+            background: white;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>S-DES Encryption (Step-by-Step)</h2>
+
+<form method="POST">
+
+    <h3>Input Values</h3>
+
+    Plaintext (8-bit):<br>
+    <input type="text" name="plaintext" required><br>
+
+    Key (10-bit):<br>
+    <input type="text" name="key" required><br>
+
+    P10:<br>
+    <input type="text" name="P10" placeholder="3 5 2 7 4 10 1 9 8 6" required><br>
+
+    P8:<br>
+    <input type="text" name="P8" placeholder="6 3 7 4 8 5 10 9" required><br>
+
+    IP:<br>
+    <input type="text" name="IP" placeholder="2 6 3 1 4 8 5 7" required><br>
+
+    IP Inverse:<br>
+    <input type="text" name="IP_INV" placeholder="4 1 3 5 7 2 8 6" required><br>
+
+    EP:<br>
+    <input type="text" name="EP" placeholder="4 1 2 3 2 3 4 1" required><br><br>
+
+    <button type="submit">Encrypt</button>
+
+</form>
+
+{% if result %}
+<div class="result">
+
+    <h3>Key Generation</h3>
+    After P10: {{ result.p10 }} <br>
+    After LS-1: {{ result.combined_ls }} <br>
+    K1: {{ result.K1 }} <br><br>
+
+    <h3>Encryption Steps</h3>
+    After IP: {{ result.ip }} <br>
+    L0: {{ result.L0 }} <br>
+    R0: {{ result.R0 }} <br>
+    After EP: {{ result.ep }} <br>
+    After XOR with K1: {{ result.xor_out }} <br>
+    S0 Output: {{ result.s0_out }} <br>
+    S1 Output: {{ result.s1_out }} <br>
+    Combined CF (S0 + S1): {{ result.CF }} <br>
+    R1 = L0 XOR CF: {{ result.R1 }} <br>
+    L1 = R0: {{ result.L1 }} <br>
+    Combined L1R1: {{ result.combined }} <br><br>
+
+    <h2>Final Cipher Text (After IP⁻¹): {{ result.cipher }}</h2>
+
+</div>
+{% endif %}
+
+</body>
+</html>
